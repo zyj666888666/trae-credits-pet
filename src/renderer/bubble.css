@@ -1,0 +1,108 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  user-select: none;
+  cursor: default;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 2px;
+  padding: 10px 13px 11px;
+  border-radius: 14px;
+  background: #fffdfa;
+  color: #2c2244;
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: 0 10px 26px rgba(58, 36, 92, 0.22);
+  opacity: 0;
+  transform: translateY(6px) scale(0.88);
+  transform-origin: 24% 100%;
+  transition: opacity .16s ease, transform .26s cubic-bezier(.2, 1.45, .45, 1);
+}
+
+.bubble.visible {
+  opacity: 1;
+  transform: none;
+  animation: bubbleBreath 5.6s .5s ease-in-out infinite;
+}
+
+@keyframes bubbleBreath {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.bubble-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  animation: lineIn .34s ease both;
+}
+
+@keyframes lineIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.bubble-line:first-child {
+  font-size: 15px;
+  color: #241a3d;
+}
+
+.bubble-line + .bubble-line {
+  color: #4c3d70;
+  font-weight: 500;
+}
+
+/* 快过期清单 */
+.bubble-expiring {
+  display: none;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(122, 104, 159, 0.25);
+}
+
+.bubble-expiring.has-items {
+  display: block;
+}
+
+.bubble-subtitle {
+  font-size: 11px;
+  color: #8572ab;
+  letter-spacing: .5px;
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+
+.bubble-expiring-row {
+  font-size: 12px;
+  color: #3f325e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.7;
+}
+
+.bubble-expiring-row.urgent {
+  color: #d94f6d;
+  font-weight: 600;
+}
+
+body[data-mood="worried"] .bubble {
+  background: #fff6f2;
+}
+
+body[data-mood="worried"] .bubble-line + .bubble-line {
+  color: #c2596f;
+}

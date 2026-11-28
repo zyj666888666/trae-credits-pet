@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>积分桌宠</title>
+  <link rel="stylesheet" href="pet.css" />
+</head>
+<body data-mood="normal" data-skin="whale">
+  <div class="stage">
+    <div class="pet-wrap" id="petWrap">
+      <div class="pet-float">
+        <div class="pet-action" id="petAction">
+          <img class="pet-img" id="petImg" src="assets/pet_whale.webp" alt="积分桌宠" draggable="false" />
+          <!-- 换姿势时压在上面淡出，避免画面硬切 -->
+          <img class="pet-img pet-img-fade" id="petImgFade" alt="" draggable="false" aria-hidden="true" />
+        </div>
+      </div>
+      <span class="mood-mark mark-worried">!</span>
+      <span class="mood-mark mark-sleepy">z</span>
+    </div>
+
+    <div class="toolbar">
+      <button class="tool" id="btnSkin" title="换皮肤">衣</button>
+      <button class="tool" id="btnRefresh" title="立即刷新">↻</button>
+      <button class="tool" id="btnPanel" title="查看详情">≡</button>
+    </div>
+  </div>
+
+  <script src="pet.js"></script>
+</body>
+</html>

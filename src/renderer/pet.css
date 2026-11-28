@@ -1,0 +1,424 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 264px;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  user-select: none;
+  cursor: default;
+}
+
+.stage {
+  position: relative;
+  width: 264px;
+  height: 100%;
+}
+
+/* ---------- 桌宠 ---------- */
+.pet-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 302px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  -webkit-app-region: no-drag;
+  cursor: grab;
+}
+
+.pet-wrap:active {
+  cursor: grabbing;
+}
+
+.pet-float {
+  transform-origin: 50% 100%;
+  animation: float 4.4s ease-in-out infinite;
+  /* 鼠标在哪儿，身子就往哪边偏一点 */
+  translate: var(--look-x, 0px) 0;
+  transition: translate .3s ease;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.pet-action {
+  position: relative;
+  transform-origin: 50% 100%;
+}
+
+.pet-img {
+  display: block;
+  height: 280px;
+  width: auto;
+  max-width: 250px;
+  object-fit: contain;
+  pointer-events: none;
+  animation: breathe 4.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 10px 16px rgba(70, 44, 120, 0.18));
+}
+
+/* 换姿势时旧图压在上面淡出 */
+.pet-img-fade {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  animation: none !important;
+  filter: none !important;
+  transition: opacity .2s ease;
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.012); }
+}
+
+/* 大小档位 */
+body[data-size="small"] .pet-img {
+  height: 188px;
+  max-width: 168px;
+}
+
+body[data-size="medium"] .pet-img {
+  height: 232px;
+  max-width: 208px;
+}
+
+body[data-size="large"] .pet-img {
+  height: 280px;
+  max-width: 250px;
+}
+
+/* ---------- 姿势：跑 / 蹲屏幕边 / 探头 ---------- */
+body[data-pose="run"] .pet-float { animation: none; }
+/* 比心情动效的选择器多一层，跑动时优先播跑姿 */
+body[data-pose="run"] .pet-action .pet-img {
+  /* 正面立绘稍微压窄一点，加上前倾和弹跳，看起来像侧着身子冲刺 */
+  animation: runCycle .42s linear infinite;
+  filter: drop-shadow(0 6px 10px rgba(70, 44, 120, 0.16));
+}
+
+body[data-pose="run"][data-side="right"] .pet-action .pet-img {
+  filter: drop-shadow(-7px 0 0 rgba(140, 118, 210, 0.28)) drop-shadow(0 6px 10px rgba(70, 44, 120, 0.14));
+}
+
+body[data-pose="run"][data-side="left"] .pet-action .pet-img {
+  filter: drop-shadow(7px 0 0 rgba(140, 118, 210, 0.28)) drop-shadow(0 6px 10px rgba(70, 44, 120, 0.14));
+}
+
+/* 往左跑时整体翻个面 */
+body[data-pose="run"][data-side="left"] .pet-float { transform: scaleX(-1); }
+
+@keyframes runCycle {
+  0%   { transform: translateY(0) scale(0.88, 1) rotate(-4deg); }
+  20%  { transform: translateY(-9px) scale(0.86, 1.04) rotate(-1.5deg); }
+  40%  { transform: translateY(-2px) scale(0.88, 0.97) rotate(0deg); }
+  60%  { transform: translateY(-8px) scale(0.86, 1.03) rotate(2deg); }
+  80%  { transform: translateY(-1px) scale(0.88, 0.97) rotate(1deg); }
+  100% { transform: translateY(0) scale(0.88, 1) rotate(-4deg); }
+}
+
+/* 跑起来脚底扬点尘 */
+body[data-pose="run"] .pet-wrap::after {
+  content: "";
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 96px;
+  height: 16px;
+  margin-left: -48px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+  animation: runDust .42s linear infinite;
+}
+
+@keyframes runDust {
+  0% { opacity: 0; transform: scale(0.5); }
+  35% { opacity: 0.75; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+body[data-pose="edge"] .pet-float,
+body[data-pose="peek"] .pet-float { animation: none; }
+body[data-pose="edge"] .pet-action .pet-img { animation: squatBreath 3.6s ease-in-out infinite; }
+body[data-pose="peek"] .pet-action .pet-img { animation: peekBob 2.6s ease-in-out infinite; }
+
+/* 刚蹲到位时先压一下，别像瞬移过去的 */
+body[data-pose="edge"] .pet-action { animation: landSquash .36s cubic-bezier(.3, 1.3, .5, 1); }
+body[data-pose="peek"] .pet-action { animation: none; }
+
+@keyframes landSquash {
+  0% { transform: scale(1.05, 0.88) translateY(8px); }
+  55% { transform: scale(0.98, 1.03) translateY(-2px); }
+  100% { transform: none; }
+}
+
+@keyframes squatBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.01, 0.988); }
+}
+
+@keyframes peekBob {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-3px); }
+}
+
+/* 贴屏幕顶时像挂在上面，身子往下探一探 */
+body[data-dock="top"] .pet-float {
+  animation: topDangle 3.4s ease-in-out infinite;
+}
+
+body[data-dock="top"] .pet-img {
+  animation: none;
+}
+
+@keyframes topDangle {
+  0%, 100% { transform: translateY(0) rotate(0.6deg); }
+  50% { transform: translateY(7px) rotate(-0.6deg); }
+}
+
+/* 蹲边缘时整个身子贴向屏幕那一侧 */
+body[data-pose="edge"] .pet-wrap,
+body[data-pose="peek"] .pet-wrap { justify-content: center; }
+
+body[data-side="right"][data-pose="edge"] .pet-wrap,
+body[data-side="right"][data-pose="peek"] .pet-wrap {
+  justify-content: flex-end;
+  padding-right: 2px;
+}
+
+body[data-side="left"][data-pose="edge"] .pet-wrap,
+body[data-side="left"][data-pose="peek"] .pet-wrap {
+  justify-content: flex-start;
+  padding-left: 2px;
+}
+
+/* 心情动效 */
+body[data-mood="happy"] .pet-img {
+  animation: happy 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 16px rgba(70, 44, 120, 0.16)) brightness(1.03) saturate(1.06);
+}
+
+@keyframes happy {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  30% { transform: rotate(-1.2deg) translateY(-4px); }
+  60% { transform: rotate(1.2deg) translateY(-1px); }
+}
+
+body[data-mood="worried"] .pet-img {
+  animation: worried 1.1s ease-in-out infinite;
+  filter: drop-shadow(0 10px 16px rgba(120, 44, 80, 0.18)) saturate(0.94);
+}
+
+@keyframes worried {
+  0%, 100% { transform: rotate(-1deg); }
+  50% { transform: rotate(1deg); }
+}
+
+body[data-mood="sleepy"] .pet-img {
+  animation: sleepy 6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 16px rgba(70, 44, 120, 0.14)) grayscale(0.4) brightness(0.96);
+}
+
+@keyframes sleepy {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(3px) scale(0.995); }
+}
+
+/* 随机小动作 */
+.pet-action[data-action="bounce"] { animation: actBounce .7s cubic-bezier(.3,1.6,.5,1); }
+.pet-action[data-action="sway"] { animation: actSway 1.5s ease-in-out; }
+.pet-action[data-action="tilt"] { animation: actTilt 1.2s ease-in-out; }
+.pet-action[data-action="squash"] { animation: actSquash .75s ease; }
+.pet-action[data-action="peek"] { animation: actPeek 1.3s ease-in-out; }
+.pet-action[data-action="wave"] { animation: actWave 1.05s ease-in-out; }
+.pet-action[data-action="stretch"] { animation: actStretch 1.4s ease-in-out; }
+.pet-action[data-action="nod"] { animation: actNod .62s ease-in-out; }
+.pet-action[data-action="shake"] { animation: actShake .55s ease-in-out; }
+.pet-action[data-action="lean"] { animation: actLean 1.1s ease-in-out; }
+.pet-action[data-action="jump"] { animation: actJump 1.1s cubic-bezier(.3,1.2,.5,1); }
+.pet-action[data-action="look"] { animation: actLook 1.5s ease-in-out; }
+.pet-action[data-action="crouch"] { animation: actCrouch .9s ease; }
+.pet-action[data-action="wiggle"] { animation: actWiggle .9s ease-in-out; }
+
+@keyframes actBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-18px) scale(1.02); }
+  65% { transform: translateY(0) scale(0.99); }
+}
+
+@keyframes actSway {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-4.5deg); }
+  75% { transform: rotate(4.5deg); }
+}
+
+@keyframes actTilt {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  40% { transform: rotate(-3deg) translateY(-3px); }
+  70% { transform: rotate(2deg) translateY(0); }
+}
+
+@keyframes actSquash {
+  0%, 100% { transform: scale(1, 1); }
+  30% { transform: scale(1.08, 0.9); }
+  60% { transform: scale(0.97, 1.04); }
+}
+
+@keyframes actPeek {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  35% { transform: translateX(-12px) rotate(-5deg); }
+  70% { transform: translateX(6px) rotate(2deg); }
+}
+
+@keyframes actWave {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-7deg); }
+  40% { transform: rotate(7deg); }
+  60% { transform: rotate(-5deg); }
+  80% { transform: rotate(4deg); }
+}
+
+@keyframes actStretch {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  45% { transform: scaleY(1.06) translateY(-8px); }
+}
+
+@keyframes actNod {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  35% { transform: translateY(7px) scaleY(0.98); }
+  70% { transform: translateY(-2px) scaleY(1.005); }
+}
+
+@keyframes actShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-3px) rotate(-1deg); }
+  40% { transform: translateX(3px) rotate(1deg); }
+  60% { transform: translateX(-2px) rotate(-0.6deg); }
+  80% { transform: translateX(2px) rotate(0.6deg); }
+}
+
+@keyframes actLean {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  40% { transform: rotate(-2.4deg) translateY(3px); }
+}
+
+@keyframes actJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  18% { transform: translateY(2px) scale(1.05, 0.94); }
+  45% { transform: translateY(-26px) scale(0.97, 1.05); }
+  72% { transform: translateY(0) scale(1.03, 0.96); }
+}
+
+@keyframes actLook {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  18%, 42% { transform: translateX(-9px) rotate(-3deg); }
+  60%, 84% { transform: translateX(9px) rotate(3deg); }
+}
+
+@keyframes actCrouch {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  30%, 62% { transform: scale(1.07, 0.82) translateY(10px); }
+}
+
+@keyframes actWiggle {
+  0%, 100% { transform: rotate(0deg) scaleX(1); }
+  25% { transform: rotate(-2deg) scaleX(1.01); }
+  50% { transform: rotate(2deg) scaleX(0.99); }
+  75% { transform: rotate(-1.4deg) scaleX(1.01); }
+}
+
+/* 心情标记 */
+.mood-mark {
+  display: none;
+  position: absolute;
+  right: 40px;
+  top: 16px;
+  z-index: 4;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.mark-worried {
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: 50%;
+  background: #ff6b8a;
+  color: #fff;
+  font-size: 16px;
+  box-shadow: 0 4px 10px rgba(255, 107, 138, 0.45);
+  animation: pop 1.4s ease-in-out infinite;
+}
+
+.mark-sleepy {
+  font-size: 20px;
+  color: #9a86d6;
+  animation: floatZ 3s ease-in-out infinite;
+}
+
+body[data-mood="worried"] .mark-worried { display: block; }
+body[data-mood="sleepy"] .mark-sleepy { display: block; }
+
+@keyframes pop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.06); }
+}
+
+@keyframes floatZ {
+  0% { opacity: 0; transform: translateY(4px); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-14px); }
+}
+
+/* ---------- 小工具条 ---------- */
+.toolbar {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+  opacity: 0.55;
+  transition: opacity .18s ease;
+  -webkit-app-region: no-drag;
+}
+
+.stage:hover .toolbar {
+  opacity: 1;
+}
+
+.tool {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #6b58a8;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(58, 36, 92, 0.18);
+  padding: 0;
+}
+
+.tool:hover {
+  background: #ffffff;
+  color: #ff6fb2;
+}
+
+.tool:active {
+  transform: scale(0.94);
+}

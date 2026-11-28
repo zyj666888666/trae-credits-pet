@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>积分详情</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="title">积分详情</div>
+    <button class="close" id="btnClose" title="关闭">×</button>
+  </header>
+
+  <div class="notice" id="notice"></div>
+
+  <div class="skin-picker" id="skinPicker">
+    <button class="skin-chip" data-skin="whale">DeepSeek</button>
+    <button class="skin-chip" data-skin="gpt">GPT 龙娘</button>
+    <button class="skin-chip" data-skin="claude">Claude</button>
+    <button class="skin-chip" data-skin="gemini">Gemini</button>
+    <button class="skin-chip" data-skin="grok">Grok</button>
+  </div>
+
+  <div class="size-picker" id="sizePicker">
+    <span class="size-label">大小</span>
+    <button class="size-chip" data-size="small">小</button>
+    <button class="size-chip" data-size="medium">中</button>
+    <button class="size-chip" data-size="large">大</button>
+  </div>
+
+  <main>
+    <section class="cards">
+      <div class="card">
+        <span class="label">剩余</span>
+        <span class="value" id="remaining">--</span>
+      </div>
+      <div class="card">
+        <span class="label">今日</span>
+        <span class="value" id="todayUsed">--</span>
+      </div>
+      <div class="card">
+        <span class="label">已用</span>
+        <span class="value" id="used">--</span>
+      </div>
+      <div class="card">
+        <span class="label">总量</span>
+        <span class="value" id="total">--</span>
+      </div>
+    </section>
+
+    <section class="session">
+      <div class="session-main">
+        <span class="label">本次对话</span>
+        <span class="value" id="sessionUsed">--</span>
+      </div>
+      <div class="session-hint" id="sessionHint">等待第一次刷新</div>
+    </section>
+
+    <section class="project">
+      <div class="project-main">
+        <span class="label">本文件夹累计</span>
+        <span class="value" id="projectUsed">--</span>
+      </div>
+      <div class="project-hint" id="projectHint">正在识别当前文件夹</div>
+    </section>
+
+    <section class="trend">
+      <div class="section-title">近 7 天用量</div>
+      <div class="trend-bars" id="trendBars"></div>
+    </section>
+
+    <section class="packs">
+      <div class="section-title">
+        积分批次
+        <span class="sub" id="packCount"></span>
+      </div>
+      <div class="source-summary" id="sourceSummary"></div>
+      <div class="pack-list" id="packList"></div>
+    </section>
+
+    <footer>
+      <span class="updated" id="updatedAt">--</span>
+      <div class="actions">
+        <span class="chip" id="checkin"></span>
+        <button class="refresh" id="btnRefresh">刷新</button>
+      </div>
+    </footer>
+  </main>
+
+  <script src="panel.js"></script>
+</body>
+</html>

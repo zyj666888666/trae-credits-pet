@@ -1,0 +1,31 @@
+皮肤立绘来源与许可
+==================
+
+DeepSeek 鲸鱼娘 / GPT 龙娘 / Claude 娘 / Gemini 猫娘 / Grok 小恶魔
+
+- 原角色：上善无形（DeepSeek 鲸鱼娘「溟月」）
+- 角色设计：ZipZipPipe（B 站）
+- Q 版立绘素材：CrossPet（lokicorvus）
+  https://github.com/lokicorvus/crosspet
+- 许可：CC BY-NC-SA 4.0（署名 - 非商业性使用 - 相同方式共享）
+- 修改说明：本项目仅做等比缩放与透明背景导出，未改动画面内容
+- 原帖：https://www.bilibili.com/opus/1233069202138464289
+
+本项目仅作个人桌面装饰使用，不用于任何商业用途。
+转载或再创作请保留以上署名并遵循相同协议。
+
+Gemini 皮肤没有眨眼帧，其余四套会随机眨眼。
+每套皮肤另有跑步、蹲在屏幕边缘、边缘探头三组姿势立绘，用于「躲打字」动作。
+
+音效
+----
+来源：Mixkit（https://mixkit.co/free-sound-effects/）
+点击：Rubber duck squeak / Little squeak、Soap bubble sound、Pop
+双击打开面板：Bell
+拖拽：Pop
+蹲下落地：Water drop
+换皮肤：Click
+刷新：Click
+连戳三下：Cat meow
+起跑：Water bubble
+许可：Mixkit License，可免费用于商业与非商业项目，无需署名
