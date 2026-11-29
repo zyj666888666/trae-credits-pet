@@ -41,8 +41,8 @@ const SKINS = [
 
 const WINDOW_WIDTH = 264;
 const WINDOW_HEIGHTS = { small: 400, medium: 450, large: 500 };
-const BUBBLE_WIDTH = 280;
-const BUBBLE_HEIGHT = 248;
+const BUBBLE_WIDTH = 230;
+const BUBBLE_HEIGHT = 210;
 
 function windowHeight() {
   return WINDOW_HEIGHTS[settings.size] || WINDOW_HEIGHTS.medium;
@@ -304,13 +304,14 @@ function clingToNearestEdge() {
   else if (distRight <= THRESHOLD) side = 'right';
   if (!side) return false;
 
-  const targetX = side === 'right'
-    ? screenBounds.x + screenBounds.width - right
-    : screenBounds.x - left;
-  petWin.setPosition(Math.round(targetX), bounds.y);
+  // 先按窗口贴边兜底，保证立绘一定在屏幕内看得见
+  petWin.setPosition(
+    side === 'right' ? screenBounds.x + screenBounds.width - bounds.width : screenBounds.x,
+    bounds.y,
+  );
   setPetPose('edge', side);
   if (cling) clearInterval(cling.peekTimer);
-  cling = { side, peeked: false, peekTimer: null };
+  cling = { side, peeked: false, peekTimer: null, adjusted: false };
   // 扒着的时候隔几秒探一下头
   cling.peekTimer = setInterval(() => {
     if (!cling || !petWin || petWin.isDestroyed()) return;
@@ -1102,6 +1103,14 @@ ipcMain.on('pet:content-edges', (_event, edges) => {
   const top = Number(edges.top);
   if (!Number.isFinite(left) || !Number.isFinite(right) || !Number.isFinite(bottom)) return;
   contentEdges = { left, right, bottom, top: Number.isFinite(top) ? top : null };
+  // 扒墙状态下换了姿势，按新轮廓重新贴一次，别让立绘缩进墙里看不见
+  if (cling && !cling.adjusted && petWin && !petWin.isDestroyed() && Number.isFinite(left) && Number.isFinite(right)) {
+    const b = petWin.getBounds();
+    const sb = screen.getDisplayMatching(b).bounds;
+    const targetX = cling.side === 'right' ? sb.x + sb.width - right : sb.x - left;
+    petWin.setPosition(Math.round(targetX), b.y);
+    cling.adjusted = true;
+  }
   updateDockState();
   // 常驻气泡贴着宠物头顶，换了姿势要跟着挪
   if (bubbleWin && !bubbleWin.isDestroyed() && bubbleWin.isVisible() && bubbleAnchor === 'head') {
