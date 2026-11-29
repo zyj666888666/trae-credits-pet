@@ -86,8 +86,8 @@ html, body {
 
 /* 大小档位 */
 body[data-size="small"] .pet-img {
-  height: 188px;
-  max-width: 168px;
+  height: 140px;
+  max-width: 126px;
 }
 
 body[data-size="medium"] .pet-img {

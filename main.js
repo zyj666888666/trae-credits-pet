@@ -74,6 +74,7 @@ let bubbleContentH = 170;
 let typingWatcher = null;
 let typingTimer = null;
 let dodge = null;        // { side, origin, peeked, peekTimer }
+let cling = null;        // 手动拖到墙边后扒着屏幕 { side, peeked, peekTimer }
 let autoMoving = false;  // 自动移动窗口期间不记位置
 let autoMoveTimer = null;
 let petPose = { pose: 'stand', side: '' };
@@ -221,7 +222,7 @@ function edgeTarget(side, bounds) {
 }
 
 function toEdge() {
-  if (dodge || autoMoving || dragging) return;
+  if (dodge || cling || autoMoving || dragging) return;
   if (Date.now() < dodgeCooldownUntil) return;
   if (!petWin || petWin.isDestroyed()) return;
   const bounds = petWin.getBounds();
@@ -276,6 +277,47 @@ function abortDodge(restore) {
   if (restore && petWin && !petWin.isDestroyed()) {
     petWin.setPosition(origin.x, origin.y);
   }
+}
+
+/** 清掉手动贴墙状态，回到站立 */
+function clearCling() {
+  if (!cling) return;
+  clearInterval(cling.peekTimer);
+  cling = null;
+  setPetPose('stand', '');
+}
+
+/** 松手时如果贴着屏幕左右边，就吸进去并摆出扒墙姿势 */
+function clingToNearestEdge() {
+  if (!petWin || petWin.isDestroyed()) return false;
+  const bounds = petWin.getBounds();
+  const screenBounds = screen.getDisplayMatching(bounds).bounds;
+  const left = contentEdges ? Number(contentEdges.left) : 0;
+  const right = contentEdges && Number.isFinite(contentEdges.right) ? Number(contentEdges.right) : bounds.width;
+  const petLeft = bounds.x + left;
+  const petRight = bounds.x + right;
+  const distLeft = petLeft - screenBounds.x;
+  const distRight = screenBounds.x + screenBounds.width - petRight;
+  const THRESHOLD = 50;
+  let side = '';
+  if (distLeft <= THRESHOLD && distLeft <= distRight) side = 'left';
+  else if (distRight <= THRESHOLD) side = 'right';
+  if (!side) return false;
+
+  const targetX = side === 'right'
+    ? screenBounds.x + screenBounds.width - right
+    : screenBounds.x - left;
+  petWin.setPosition(Math.round(targetX), bounds.y);
+  setPetPose('edge', side);
+  if (cling) clearInterval(cling.peekTimer);
+  cling = { side, peeked: false, peekTimer: null };
+  // 扒着的时候隔几秒探一下头
+  cling.peekTimer = setInterval(() => {
+    if (!cling || !petWin || petWin.isDestroyed()) return;
+    cling.peeked = !cling.peeked;
+    setPetPose(cling.peeked ? 'peek' : 'edge', cling.side);
+  }, 3600);
+  return true;
 }
 
 /** 偶尔检查一下窗口是不是被折腾到屏幕外了，是的话拉回右下角 */
@@ -1028,6 +1070,7 @@ ipcMain.on('pet:context-menu', () => {
 ipcMain.on('pet:drag-start', () => {
   if (process.env.PET_DEBUG === '1') console.error('[drag] start');
   dragging = true;
+  clearCling();
   abortDodge(false);
   if (typingWatcher) typingWatcher.reset();
   dodgeCooldownUntil = Date.now() + 3000;
@@ -1038,6 +1081,8 @@ ipcMain.on('pet:drag-end', () => {
   dragging = false;
   dodgeCooldownUntil = Date.now() + 2500;
   if (typingWatcher) typingWatcher.reset();
+  // 拖到屏幕左右边就自动吸进去，摆出扒墙姿势
+  clingToNearestEdge();
   // 松手就把位置存下来，免得之后自动动作把新位置带丢
   if (petWin && !petWin.isDestroyed()) {
     const [x, y] = petWin.getPosition();
