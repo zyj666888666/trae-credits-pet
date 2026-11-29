@@ -37,3 +37,13 @@ Windows 下也可以直接双击 `启动桌宠.bat`。
 ```bash
 npm test
 ```
+
+## 署名与许可
+
+- 作者：zyj666888666 — https://github.com/zyj666888666
+- 许可：本项目（代码、文档及随项目分发的素材）采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)（署名—非商业性使用—相同方式共享），全文见 [LICENSE](LICENSE)
+- 皮肤立绘：原角色「上善无形」（DeepSeek 鲸鱼娘「溟月」），角色设计 ZipZipPipe（B 站），Q 版立绘素材来自 [CrossPet](https://github.com/lokicorvus/crosspet)，同样为 CC BY-NC-SA 4.0
+- 音效：[Mixkit](https://mixkit.co/free-sound-effects/) 免费音效，适用 Mixkit License
+- 完整素材署名见 [CREDITS.txt](src/renderer/assets/CREDITS.txt)
+
+转载或再创作请保留以上署名，并遵循相同协议，不得用于商业用途。

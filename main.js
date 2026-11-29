@@ -784,10 +784,10 @@ function openPanel() {
   }
   const area = screen.getPrimaryDisplay().workArea;
   panelWin = new BrowserWindow({
-    width: 460,
-    height: 680,
-    x: Math.round(area.x + (area.width - 460) / 2),
-    y: Math.round(area.y + (area.height - 680) / 2),
+    width: 400,
+    height: 560,
+    x: Math.round(area.x + (area.width - 400) / 2),
+    y: Math.round(area.y + (area.height - 560) / 2),
     frame: false,
     resizable: false,
     maximizable: false,
@@ -1077,16 +1077,23 @@ ipcMain.on('pet:move-by', (_event, delta) => {
   const bounds = petWin.getBounds();
   const nextX = Math.round(x + (Number(delta.dx) || 0));
   const nextY = Math.round(y + (Number(delta.dy) || 0));
-  const area = screen.getDisplayNearestPoint({
+  const display = screen.getDisplayNearestPoint({
     x: nextX + Math.round(bounds.width / 2),
     y: nextY + 20,
-  }).workArea;
-  // 横向必须完整留在屏幕里；纵向按宠物本体算：头顶能贴屏幕顶，脚能贴任务栏
-  const clampedX = Math.min(Math.max(nextX, area.x), area.x + area.width - bounds.width);
+  });
+  const screenBounds = display.bounds;   // 物理屏幕，横向用来贴墙
+  const workArea = display.workArea;     // 工作区，纵向不盖任务栏
+  // 横向让立绘本体贴到屏幕最边，透明留白可以伸到屏幕外，看着像扒在墙上
+  const left = contentEdges ? Number(contentEdges.left) : 0;
+  const right = contentEdges ? Number(contentEdges.right) : bounds.width;
+  const xMin = screenBounds.x - left;
+  const xMax = screenBounds.x + screenBounds.width - right;
+  const clampedX = Math.min(Math.max(nextX, xMin), xMax);
+  // 纵向按宠物本体算：头顶能贴屏幕顶，脚贴任务栏
   const petTop = contentEdges && Number.isFinite(contentEdges.top) ? contentEdges.top : 0;
   const petBottom = contentEdges && Number.isFinite(contentEdges.bottom) ? contentEdges.bottom : bounds.height;
-  const minY = area.y - petTop + 2;
-  const maxY = Math.max(minY, area.y + area.height - petBottom - 2);
+  const minY = workArea.y - petTop + 2;
+  const maxY = Math.max(minY, workArea.y + workArea.height - petBottom - 2);
   const clampedY = Math.min(Math.max(nextY, minY), maxY);
   if (process.env.PET_DEBUG === '1') console.error(`[move] d=${delta.dx},${delta.dy} -> ${Math.round(clampedX)},${Math.round(clampedY)}`);
   petWin.setPosition(Math.round(clampedX), Math.round(clampedY));
