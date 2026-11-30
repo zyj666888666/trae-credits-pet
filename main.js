@@ -1128,7 +1128,14 @@ ipcMain.on('bubble:height', (_event, height) => {
   const h = Math.round(Number(height));
   if (!Number.isFinite(h) || h < 40) return;
   bubbleContentH = Math.min(h, BUBBLE_HEIGHT);
-  if (bubbleWin && !bubbleWin.isDestroyed() && bubbleWin.isVisible()) applyBubblePosition();
+  if (!bubbleWin || bubbleWin.isDestroyed()) return;
+  // 窗口高度跟着内容走，别留一大截空白，看着像被拉长
+  const targetH = Math.max(60, Math.min(BUBBLE_HEIGHT, bubbleContentH + 8));
+  const b = bubbleWin.getBounds();
+  if (b.height !== targetH) {
+    bubbleWin.setBounds({ x: b.x, y: b.y, width: b.width, height: targetH });
+  }
+  if (bubbleWin.isVisible()) applyBubblePosition();
 });
 ipcMain.on('pet:move-by', (_event, delta) => {
   if (!petWin || petWin.isDestroyed() || !delta) return;
