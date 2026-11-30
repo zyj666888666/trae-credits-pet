@@ -527,7 +527,8 @@ function createBubbleWindow() {
       nodeIntegration: false,
     },
   });
-  bubbleWin.setAlwaysOnTop(true);
+  // 气泡要压在所有普通窗口上面，用最高层级
+  bubbleWin.setAlwaysOnTop(true, 'screen-saver');
   // 气泡只是看的，不让它挡住鼠标点击
   bubbleWin.setIgnoreMouseEvents(true);
   bubbleWin.loadFile(path.join(__dirname, 'src/renderer/bubble.html'));
@@ -590,11 +591,15 @@ function syncBubble(anchor) {
   if (anchor) bubbleAnchor = anchor;
   if (settings.bubbleAlways === true) bubbleAnchor = 'head';
   if (!bubbleWin || bubbleWin.isDestroyed()) return;
-  if (bubbleShouldShow()) {
+  const shouldShow = bubbleShouldShow();
+  if (process.env.PET_DEBUG === '1') console.error(`[bubble] sync should=${shouldShow} visible=${bubbleWin.isVisible()} anchor=${bubbleAnchor}`);
+  if (shouldShow) {
     if (!bubbleWin.isVisible()) {
       bubbleWin.webContents.send('bubble:enter');
       applyBubblePosition();
+      bubbleWin.setAlwaysOnTop(true, 'screen-saver');
       bubbleWin.showInactive();
+      bubbleWin.moveTop();
     } else {
       applyBubblePosition();
     }
@@ -988,6 +993,7 @@ function startWatchingTrae() {
       userHidden,
       prevTraeVisible: lastTraeVisible,
     });
+    if (process.env.PET_DEBUG === '1') console.error(`[follow] trae=${traeState} petShown=${petWin.isVisible()} userHidden=${userHidden} prev=${lastTraeVisible} show=${decision.show} hide=${decision.hide}`);
     lastTraeVisible = traeState === 'visible';
     userHidden = decision.userHidden;
 
@@ -1075,7 +1081,8 @@ ipcMain.on('pet:drag-start', () => {
   abortDodge(false);
   if (typingWatcher) typingWatcher.reset();
   dodgeCooldownUntil = Date.now() + 3000;
-  if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.hide();
+  // 拖动时气泡不藏，跟着宠物一起挪
+  syncBubble();
 });
 ipcMain.on('pet:drag-end', () => {
   if (process.env.PET_DEBUG === '1') console.error('[drag] end');
