@@ -536,6 +536,13 @@ function createBubbleWindow() {
     sendState();
     syncBubble();
   });
+  // 系统（贴靠布局、缩放切换等）会偷偷把无边框窗口撑大，宽度必须摁住
+  bubbleWin.on('resize', () => {
+    if (!bubbleWin || bubbleWin.isDestroyed()) return;
+    const b = bubbleWin.getBounds();
+    if (b.width === BUBBLE_WIDTH) return;
+    bubbleWin.setBounds({ x: b.x, y: b.y, width: BUBBLE_WIDTH, height: b.height });
+  });
   bubbleWin.on('closed', () => {
     bubbleWin = null;
   });
@@ -848,6 +855,13 @@ function openPanel() {
     },
   });
   panelWin.loadFile(path.join(__dirname, 'src/renderer/panel.html'));
+  // 面板同样不能被系统撑大
+  panelWin.on('resize', () => {
+    if (!panelWin || panelWin.isDestroyed()) return;
+    const b = panelWin.getBounds();
+    if (b.width === 400 && b.height === 560) return;
+    panelWin.setBounds({ x: b.x, y: b.y, width: 400, height: 560 });
+  });
   panelWin.once('ready-to-show', () => {
     panelWin.show();
     sendState();
@@ -1133,7 +1147,7 @@ ipcMain.on('bubble:height', (_event, height) => {
   const targetH = Math.max(60, Math.min(BUBBLE_HEIGHT, bubbleContentH + 8));
   const b = bubbleWin.getBounds();
   if (b.height !== targetH) {
-    bubbleWin.setBounds({ x: b.x, y: b.y, width: b.width, height: targetH });
+    bubbleWin.setBounds({ x: b.x, y: b.y, width: BUBBLE_WIDTH, height: targetH });
   }
   if (bubbleWin.isVisible()) applyBubblePosition();
 });
