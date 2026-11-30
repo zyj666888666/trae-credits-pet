@@ -41,7 +41,7 @@ const SKINS = [
 
 const WINDOW_WIDTH = 264;
 const WINDOW_HEIGHTS = { small: 400, medium: 450, large: 500 };
-const BUBBLE_WIDTH = 230;
+const BUBBLE_WIDTH = 200;
 const BUBBLE_HEIGHT = 210;
 
 function windowHeight() {
