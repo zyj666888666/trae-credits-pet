@@ -911,7 +911,7 @@ async function refresh() {
     if (credits && credits.ok) {
       state = credits;
       const project = findCurrentProject();
-      projectUsage.observe(state.used, project);
+      projectUsage.observe(state.used, project, state.packs);
       if (project) {
         state.project = {
           path: project.path,

@@ -6,7 +6,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/auth.test.js tests/credits.test.js tests/session.test.js tests/follow.test.js tests/typing.test.js"
+    "test": "node --test tests/auth.test.js tests/credits.test.js tests/session.test.js tests/follow.test.js tests/typing.test.js tests/project.test.js"
   },
   "devDependencies": {
     "electron": "^45.5.0"

@@ -65,12 +65,13 @@ function findCurrentProject() {
  * 每次刷新时把「已用积分」的增量记到当前项目名下。
  */
 function createProjectUsage(file) {
-  let data = { lastConsumed: null, lastProject: '', projects: {}, daily: {} };
+  let data = { lastConsumed: null, lastProject: '', packUsed: {}, projects: {}, daily: {} };
   try {
     const loaded = JSON.parse(fs.readFileSync(file, 'utf8'));
     data = {
       ...data,
       ...loaded,
+      packUsed: (loaded && loaded.packUsed) || {},
       projects: (loaded && loaded.projects) || {},
       daily: (loaded && loaded.daily) || {},
     };
@@ -87,30 +88,59 @@ function createProjectUsage(file) {
     }
   }
 
+  /**
+   * 按每个积分包的已用量算真实新增消耗。
+   * 直接拿「总已用」做差不行：积分包过期后它的已用量会从总量里消失，
+   * 之后再花的钱会被重复记账，数字越滚越大。逐个包比就没这个问题。
+   * 返回 null 表示这次没有包明细，交给调用方退回老办法。
+   */
+  function packDelta(packs) {
+    if (!Array.isArray(packs) || !packs.length) return null;
+    let delta = 0;
+    for (const pack of packs) {
+      if (!pack || !pack.id) continue;
+      const used = Number(pack.used) || 0;
+      const before = data.packUsed[pack.id];
+      if (before === undefined) {
+        // 第一次见到这个包（比如刚签到发的、刚认证发的），把已有的用量当起点
+        data.packUsed[pack.id] = used;
+        continue;
+      }
+      if (used > before) delta += used - before;
+      data.packUsed[pack.id] = used;
+    }
+    return delta;
+  }
+
   return {
     /**
-     * @param {number} consumed 当前累计已用积分
+     * @param {number} consumed 当前累计已用积分（只在没有包明细时作兜底）
      * @param {{path:string, name:string}|null} project 当前项目
+     * @param {Array<{id:string, used:number}>} [packs] 当前有效的积分包
      * @param {number} [at] 时间戳
      */
-    observe(consumed, project, at = Date.now()) {
-      const value = Number(consumed);
-      if (!Number.isFinite(value)) return;
+    observe(consumed, project, packs, at = Date.now()) {
       const projectPath = project && project.path ? project.path : '';
+      const value = Number(consumed);
 
-      if (data.lastConsumed !== null) {
-        const delta = value - data.lastConsumed;
-        if (delta > 0) {
-          const key = dayKeyOf(at);
-          data.daily[key] = round2((data.daily[key] || 0) + delta);
+      let delta = packDelta(packs);
+      if (delta === null) {
+        // 没有包明细的老情况，退回总量差值
+        if (!Number.isFinite(value)) return;
+        delta = data.lastConsumed !== null ? Math.max(0, value - data.lastConsumed) : 0;
+      }
+      if (Number.isFinite(value)) data.lastConsumed = value;
 
-          if (projectPath && projectPath === data.lastProject) {
-            const record = data.projects[projectPath] || { name: project.name, used: 0, since: at };
-            record.used = round2(record.used + delta);
-            record.updatedAt = at;
-            record.name = project.name || record.name;
-            data.projects[projectPath] = record;
-          }
+      if (delta > 0) {
+        const key = dayKeyOf(at);
+        data.daily[key] = round2((data.daily[key] || 0) + delta);
+
+        if (projectPath && projectPath === data.lastProject) {
+          const record = data.projects[projectPath] || { name: project.name, used: 0, since: at };
+          record.used = round2(record.used + delta);
+          record.updatedAt = at;
+          record.name = project.name || record.name;
+          data.projects[projectPath] = record;
         }
       }
 
@@ -124,7 +154,6 @@ function createProjectUsage(file) {
         delete data.daily[keys.shift()];
       }
 
-      data.lastConsumed = value;
       data.lastProject = projectPath;
       save();
     },
