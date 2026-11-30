@@ -86,7 +86,7 @@ html, body {
 }
 
 .bubble-expiring-row {
-  font-size: 12px;
+  font-size: 11px;
   color: #3f325e;
   white-space: nowrap;
   overflow: hidden;

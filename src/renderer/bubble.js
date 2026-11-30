@@ -18,9 +18,18 @@ function fillLines(lines) {
   });
 }
 
-function shortName(name, max = 8) {
-  const text = String(name || '积分包');
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+/** 按显示宽度截名字：一个汉字算两格，英文数字算一格，留出位置给分数和天数 */
+function shortName(name, width = 10) {
+  const text = String(name || '积分包').trim();
+  let used = 0;
+  let out = '';
+  for (const ch of text) {
+    const w = /[\u4e00-\u9fa5，。！？：；、（）]/.test(ch) ? 2 : 1;
+    if (used + w > width) return `${out.trim()}…`;
+    used += w;
+    out += ch;
+  }
+  return text;
 }
 
 function fillExpiring(list) {
@@ -40,7 +49,7 @@ function fillExpiring(list) {
     const row = document.createElement('div');
     row.className = 'bubble-expiring-row' + (item.urgent ? ' urgent' : '');
     const days = item.days === null || item.days === undefined ? '不过期' : `${item.days}天`;
-    row.textContent = `${shortName(item.name)} ${Math.round(item.amount)}分 · ${days}`;
+    row.textContent = `${shortName(item.name)} ${Math.round(item.amount)}分·${days}`;
     expiringEl.appendChild(row);
   }
 }
