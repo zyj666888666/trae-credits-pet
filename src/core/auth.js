@@ -79,6 +79,7 @@ function readTraeAuth(options = {}) {
     ok: true,
     token: found.token,
     userId: String(found.userId || ''),
+    username: (found.account && found.account.username) || '',
     refreshToken: found.refreshToken || '',
     expiredAt: found.expiredAt || (found.expiredAt === 0 ? '' : ''),
   };

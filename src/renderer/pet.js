@@ -72,6 +72,7 @@ let payload = {
 };
 let currentSkin = '';
 let soundEnabled = true;
+let lastTransformSoundAt = 0; // 变身音效降噪：短时间连续切形态时不重复响
 
 function setMood(mood) {
   document.body.dataset.mood = mood || 'normal';
@@ -137,7 +138,8 @@ function setPicture(src, instant) {
 }
 
 function refreshPicture(instant) {
-  setPicture(posePicture(), instant);
+  // 拖动中换姿势直接换图，不做 200ms 淡入淡出，不然拖起来像重影/闪一下
+  setPicture(posePicture(), instant || document.body.classList.contains('dragging'));
 }
 
 function setPose(next, side, dock) {
@@ -315,6 +317,7 @@ function applyState(next) {
   soundEnabled = settings.sound !== false;
   applySkin(settings.skin);
   document.body.dataset.size = settings.size || 'medium';
+  document.body.dataset.mode = (payload.form && payload.form.mode) || 'trae';
   setMood(payload.bubble && payload.bubble.mood);
   reportContentEdges();
   reportHitMask();
@@ -322,6 +325,16 @@ function applyState(next) {
 
 petWrap.addEventListener('mouseenter', () => {
   window.petAPI.setHover(true);
+  // 正按着拖的时候别被 hover 小动作抢姿势
+  if (pressing) return;
+  // 鼠标凑过来就抬眼看你一下
+  const actionEl = document.getElementById('petAction');
+  if (actionEl && !actionEl.dataset.action) {
+    actionEl.dataset.action = 'look';
+    setTimeout(() => {
+      if (actionEl.dataset.action === 'look') delete actionEl.dataset.action;
+    }, 700);
+  }
 });
 
 petImg.addEventListener('load', () => {
@@ -391,22 +404,129 @@ window.petAPI.getState().then(applyState).catch(() => {});
 scheduleAction();
 scheduleIdleVariant();
 
+/* ---------- 变身：切换形态时闪光 + 提示，立绘还是同一个 ---------- */
+let modeToastTimer = null;
+
+function showModeToast(text) {
+  let toast = document.getElementById('modeToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'modeToast';
+    toast.className = 'mode-toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = text;
+  toast.classList.remove('visible');
+  void toast.offsetWidth;
+  toast.classList.add('visible');
+  clearTimeout(modeToastTimer);
+  modeToastTimer = setTimeout(() => toast.classList.remove('visible'), 2300);
+}
+
+if (window.petAPI.onTransform) {
+  window.petAPI.onTransform((info) => {
+    const label = (info && info.label) || '新形态';
+    // 20 秒内最多响一次，避免在两个 App 之间来回切时一直叮叮响
+    const now = Date.now();
+    if (now - lastTransformSoundAt > 20000) {
+      lastTransformSoundAt = now;
+      playSound('transform');
+    }
+    document.body.classList.add('transforming');
+    const actionEl = document.getElementById('petAction');
+    if (actionEl) actionEl.dataset.action = 'jump';
+    showModeToast(info && info.same ? `现在就是 ${label}` : `变身成功 · ${label}`);
+    setTimeout(() => {
+      if (actionEl) delete actionEl.dataset.action;
+      document.body.classList.remove('transforming');
+    }, 1500);
+  });
+}
+
+/* ---------- 主进程让桌宠做个小反应（气泡弹出、刷新、点按等） ---------- */
+if (window.petAPI.onReact) {
+  window.petAPI.onReact((info) => {
+    if (pressing) return;
+    const action = (info && info.action) || 'look';
+    if (!ACTIONS.includes(action)) return;
+    const actionEl = document.getElementById('petAction');
+    if (!actionEl) return;
+    actionEl.dataset.action = action;
+    setTimeout(() => {
+      if (actionEl.dataset.action === action) delete actionEl.dataset.action;
+    }, 900);
+  });
+}
+
+/* ---------- 需要授权 / 需要做选择：一直提醒到你处理为止 ---------- */
+if (window.petAPI.onNotice) {
+  window.petAPI.onNotice((info) => {
+    const kind = info && info.kind === 'approve' ? 'approve' : 'ask';
+    playSound(kind === 'approve' ? 'alertApprove' : 'alertAsk');
+    document.body.classList.remove('noticing');
+    void document.body.offsetWidth;
+    document.body.classList.add('noticing');
+    const actionEl = document.getElementById('petAction');
+    if (actionEl) actionEl.dataset.action = 'jump';
+    showModeToast(kind === 'approve' ? 'DSH 等你授权' : 'DSH 等你选一下');
+    setTimeout(() => {
+      if (actionEl) delete actionEl.dataset.action;
+      document.body.classList.remove('noticing');
+    }, 1700);
+  });
+}
+
+/* ---------- 每轮 DSH 结束：小跳一下，提示这一轮花了多少 ---------- */
+if (window.petAPI.onRound) {
+  window.petAPI.onRound((info) => {
+    const lines = info && Array.isArray(info.lines) ? info.lines : [];
+    const text = lines[0] || '本轮结束';
+    if (!info || info.sound !== false) playSound('taskEnd');
+    const actionEl = document.getElementById('petAction');
+    if (actionEl) actionEl.dataset.action = 'bounce';
+    showModeToast(text);
+    setTimeout(() => {
+      if (actionEl) delete actionEl.dataset.action;
+    }, 1300);
+  });
+}
+
+/* ---------- 今日预算 / 余额过低 / 峰谷切换：响一声 + 红一下 ---------- */
+if (window.petAPI.onAlert) {
+  window.petAPI.onAlert((info) => {
+    const lines = info && Array.isArray(info.lines) ? info.lines : [];
+    playSound((info && info.sound) || 'alertWarn');
+    document.body.classList.remove('noticing');
+    void document.body.offsetWidth;
+    document.body.classList.add('noticing');
+    const actionEl = document.getElementById('petAction');
+    if (actionEl) actionEl.dataset.action = 'jump';
+    showModeToast(lines[0] || '提醒');
+    setTimeout(() => {
+      if (actionEl) delete actionEl.dataset.action;
+      document.body.classList.remove('noticing');
+    }, 1900);
+  });
+}
+
 /* ---------- 音效：不同动作不同声音，挑的都是软乎乎的 ---------- */
 const SOUNDS = {
-  tapHead: [
-    { src: 'assets/sound/bubble_soap.mp3', rate: 1, volume: 0.32 },
-    { src: 'assets/sound/pop_1.mp3', rate: 1.05, volume: 0.3 },
-  ],
-  tapBody: [
-    { src: 'assets/sound/duck1.mp3', rate: 0.78, volume: 0.3 },
-    { src: 'assets/sound/duck3.mp3', rate: 0.78, volume: 0.3 },
-  ],
-  tapFoot: [{ src: 'assets/sound/drop_1.mp3', rate: 0.8, volume: 0.28 }],
+  // 捏/按压的声音换成 DSH 鲸鱼挂件那声「小黄鸭」，喵和风铃等仍用 Trae 的
+  tapHead: [{ src: 'assets/sound/whale_press.mp3', rate: 1, volume: 0.32 }],
+  tapBody: [{ src: 'assets/sound/whale_press.mp3', rate: 0.92, volume: 0.34 }],
+  tapFoot: [{ src: 'assets/sound/whale_press.mp3', rate: 0.8, volume: 0.3 }],
   panel: [{ src: 'assets/sound/chime_1.mp3', rate: 1, volume: 0.22 }],
   drag: [{ src: 'assets/sound/pop_2.mp3', rate: 0.95, volume: 0.26 }],
   skin: [{ src: 'assets/sound/click_1.mp3', rate: 1, volume: 0.28 }],
   refresh: [{ src: 'assets/sound/click_2.mp3', rate: 1, volume: 0.24 }],
   cat: [{ src: 'assets/sound/cat_1.mp3', rate: 1, volume: 0.2 }],
+  transform: [{ src: 'assets/sound/chime_1.mp3', rate: 1, volume: 0.13 }],
+  // 需要授权 / 需要做选择：用鲸鱼挂件那两声提醒，比喵一声醒目
+  alertApprove: [{ src: 'assets/sound/whale_approve.wav', rate: 1, volume: 0.5 }],
+  alertAsk: [{ src: 'assets/sound/whale_ask.wav', rate: 1, volume: 0.5 }],
+  // 每轮结束：鲸鱼挂件那颗经验球的声音；提醒：鲸鱼挂件的花费提示音
+  taskEnd: [{ src: 'assets/sound/whale_task_end.wav', rate: 1, volume: 0.32 }],
+  alertWarn: [{ src: 'assets/sound/whale_alert.wav', rate: 1, volume: 0.4 }],
 };
 
 const soundPools = {};
@@ -439,8 +559,23 @@ function playSound(name) {
 let pressing = false;
 let pressX = 0;
 let pressY = 0;
+let pressStartX = 0;
+let pressStartY = 0;
 let movedDistance = 0;
 let dragSoundPlayed = false;
+// 拖动消息按帧合并：一帧最多发一次，避免一次次 IPC 把主进程淹了
+let dragRaf = 0;
+let dragLatest = null;
+function queueDragMove(dx, dy) {
+  dragLatest = { dx, dy };
+  if (dragRaf) return;
+  dragRaf = requestAnimationFrame(() => {
+    dragRaf = 0;
+    const d = dragLatest;
+    dragLatest = null;
+    if (d && window.petAPI.dragMove) window.petAPI.dragMove(d.dx, d.dy);
+  });
+}
 
 petWrap.addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
@@ -449,6 +584,10 @@ petWrap.addEventListener('pointerdown', (event) => {
   dragSoundPlayed = false;
   pressX = event.screenX;
   pressY = event.screenY;
+  pressStartX = event.screenX;
+  pressStartY = event.screenY;
+  // 开始拖就停掉正在播的小动作，不然拖起来一扭一扭的看着奇怪
+  if (petAction.dataset.action) delete petAction.dataset.action;
   // 抓住指针：就算鼠标甩出窗口，松手也能收到，不会卡在“正在拖”状态
   try {
     petWrap.setPointerCapture(event.pointerId);
@@ -472,7 +611,11 @@ window.addEventListener('pointermove', (event) => {
     dragSoundPlayed = true;
     playSound('drag');
   }
-  window.petAPI.moveBy(dx, dy);
+  // 发「相对按下点的总位移」，主进程用 起始位置+总位移 放置：
+  // 以前每帧发增量、主进程四舍五入，高分屏上每帧丢零点几像素，越拖越不跟手；
+  // 现在按帧合并，一帧最多一条消息，拖起来更稳
+  document.body.classList.add('dragging');
+  queueDragMove(event.screenX - pressStartX, event.screenY - pressStartY);
 });
 
 /* ---------- 点击互动：不同反应、双击开面板、眼神跟着鼠标 ---------- */
@@ -511,6 +654,7 @@ function reactToTap() {
 }
 
 petWrap.addEventListener('mousemove', (event) => {
+  if (pressing) return;
   if (pose !== 'stand') {
     document.body.style.setProperty('--look-x', '0px');
     return;
@@ -530,6 +674,17 @@ petWrap.addEventListener('contextmenu', (event) => {
 function finishPress(event, cancelled) {
   if (!pressing) return;
   pressing = false;
+  document.body.classList.remove('dragging');
+  // 松手前把最后一帧没发出去的位移补上，不然窗口会差几像素
+  if (dragRaf) {
+    cancelAnimationFrame(dragRaf);
+    dragRaf = 0;
+  }
+  if (dragLatest && window.petAPI.dragMove) {
+    const d = dragLatest;
+    dragLatest = null;
+    window.petAPI.dragMove(d.dx, d.dy);
+  }
   try {
     petWrap.releasePointerCapture(event.pointerId);
   } catch {
@@ -539,6 +694,8 @@ function finishPress(event, cancelled) {
   if (!cancelled && movedDistance < 8) {
     handleTap(event.clientY);
     reactToTap();
+    // 点一下就冒个泡，平时气泡不常驻
+    if (window.petAPI.tap) window.petAPI.tap();
   }
 }
 

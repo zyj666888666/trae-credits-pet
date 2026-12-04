@@ -460,3 +460,49 @@ footer {
 .refresh:active {
   transform: scale(0.97);
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.mode-picker {
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px 0;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.mode-chip {
+  flex: 1;
+  border: 1px solid rgba(185, 167, 255, 0.18);
+  background: var(--card);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-chip:hover {
+  color: #fff;
+  border-color: rgba(255, 143, 199, 0.45);
+}
+
+.mode-chip.active {
+  background: linear-gradient(135deg, rgba(120, 214, 255, 0.32), rgba(255, 143, 199, 0.25));
+  color: #ffffff;
+  border-color: rgba(120, 214, 255, 0.5);
+}
+
+body[data-mode="dsh"] .title::after {
+  content: " · DSH 记账";
+  color: #8fd8f0;
+  font-weight: 400;
+}
+
+#dshPeak {
+  font-size: 13px;
+  color: #8fd8f0;
+}

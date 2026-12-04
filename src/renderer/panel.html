@@ -29,8 +29,14 @@
     <button class="size-chip" data-size="large">大</button>
   </div>
 
+  <div class="mode-picker" id="modePicker">
+    <button class="mode-chip" data-mode="auto">自动</button>
+    <button class="mode-chip" data-mode="trae">Trae 积分</button>
+    <button class="mode-chip" data-mode="dsh">DSH 记账</button>
+  </div>
+
   <main>
-    <section class="cards">
+    <section class="cards trae-only">
       <div class="card">
         <span class="label">剩余</span>
         <span class="value" id="remaining">--</span>
@@ -49,7 +55,7 @@
       </div>
     </section>
 
-    <section class="session">
+    <section class="session trae-only">
       <div class="session-main">
         <span class="label">本次对话</span>
         <span class="value" id="sessionUsed">--</span>
@@ -57,7 +63,7 @@
       <div class="session-hint" id="sessionHint">等待第一次刷新</div>
     </section>
 
-    <section class="project">
+    <section class="project trae-only">
       <div class="project-main">
         <span class="label">本文件夹累计</span>
         <span class="value" id="projectUsed">--</span>
@@ -65,12 +71,12 @@
       <div class="project-hint" id="projectHint">正在识别当前文件夹</div>
     </section>
 
-    <section class="trend">
+    <section class="trend trae-only">
       <div class="section-title">近 7 天用量</div>
       <div class="trend-bars" id="trendBars"></div>
     </section>
 
-    <section class="packs">
+    <section class="packs trae-only">
       <div class="section-title">
         积分批次
         <span class="sub" id="packCount"></span>
@@ -79,10 +85,50 @@
       <div class="pack-list" id="packList"></div>
     </section>
 
+    <section class="cards dsh-only">
+      <div class="card">
+        <span class="label">余额</span>
+        <span class="value" id="dshBalance">--</span>
+      </div>
+      <div class="card">
+        <span class="label">今日已用</span>
+        <span class="value" id="dshToday">--</span>
+      </div>
+      <div class="card">
+        <span class="label">近 7 天</span>
+        <span class="value" id="dshWeek">--</span>
+      </div>
+      <div class="card">
+        <span class="label">最近一轮</span>
+        <span class="value" id="dshLast">--</span>
+      </div>
+    </section>
+
+    <section class="session dsh-only">
+      <div class="session-main">
+        <span class="label">最近一轮明细</span>
+        <span class="value" id="dshLastCost">--</span>
+      </div>
+      <div class="session-hint" id="dshLastHint">还没有读到逐轮记录</div>
+    </section>
+
+    <section class="project dsh-only">
+      <div class="project-main">
+        <span class="label">当前时段</span>
+        <span class="value" id="dshPeak">--</span>
+      </div>
+      <div class="project-hint" id="dshPeakHint">DeepSeek 工作日 9-12、14-18 点高峰，其余谷价</div>
+    </section>
+
+    <section class="trend dsh-only">
+      <div class="section-title">近 7 天消耗</div>
+      <div class="trend-bars" id="dshTrendBars"></div>
+    </section>
+
     <footer>
       <span class="updated" id="updatedAt">--</span>
       <div class="actions">
-        <span class="chip" id="checkin"></span>
+        <span class="chip trae-only" id="checkin"></span>
         <button class="refresh" id="btnRefresh">刷新</button>
       </div>
     </footer>

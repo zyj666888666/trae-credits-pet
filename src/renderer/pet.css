@@ -422,3 +422,97 @@ body[data-mood="sleepy"] .mark-sleepy { display: block; }
 .tool:active {
   transform: scale(0.94);
 }
+
+/* ---------- 需要授权 / 选择：红晕闪一下，提示语变成暖色 ---------- */
+body.noticing .pet-wrap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  width: 220px;
+  height: 220px;
+  margin-left: -110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 92, 92, 0.42), rgba(255, 92, 92, 0) 68%);
+  pointer-events: none;
+  animation: noticeGlow 1.2s ease-out;
+}
+
+@keyframes noticeGlow {
+  0% { opacity: 0; transform: scale(0.5); }
+  30% { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+body.noticing .mode-toast {
+  background: linear-gradient(135deg, #ff6b6b, #ffb347);
+}
+
+/* ---------- 变身特效：切形态时闪一下、冒个提示 ---------- */
+body.transforming .pet-float {
+  animation: none;
+}
+
+body.transforming .pet-img {
+  animation: transformFlash 1.6s ease-out;
+}
+
+body.transforming .pet-wrap::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  width: 250px;
+  height: 250px;
+  margin-left: -125px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 143, 199, 0.62), rgba(185, 167, 255, 0.36) 45%, rgba(185, 167, 255, 0) 70%);
+  pointer-events: none;
+  animation: transformGlow 1.6s ease-out;
+}
+
+@keyframes transformFlash {
+  0% { transform: scale(1); filter: drop-shadow(0 10px 16px rgba(70, 44, 120, 0.18)); }
+  18% { transform: scale(0.86, 1.12); filter: brightness(2.4) drop-shadow(0 0 30px rgba(255, 143, 199, 1)); }
+  48% { transform: scale(1.1, 0.94); filter: brightness(1.45) drop-shadow(0 0 22px rgba(185, 167, 255, 0.9)); }
+  72% { transform: scale(0.98, 1.03); filter: brightness(1.1) drop-shadow(0 0 14px rgba(185, 167, 255, 0.6)); }
+  100% { transform: scale(1); filter: drop-shadow(0 10px 16px rgba(70, 44, 120, 0.18)); }
+}
+
+@keyframes transformGlow {
+  0% { opacity: 0; transform: scale(0.4); }
+  25% { opacity: 1; transform: scale(0.8); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+.mode-toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 20;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8fc7, #b9a7ff);
+  color: #2a1030;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(-8px) scale(0.92);
+  box-shadow: 0 8px 20px rgba(120, 60, 160, 0.35);
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.2, 1.4, 0.45, 1);
+}
+
+.mode-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+/* 拖动时先把装饰动画停掉，省点渲染的力，拖起来更顺 */
+body.dragging *,
+body.dragging *::before,
+body.dragging *::after {
+  animation-play-state: paused !important;
+}

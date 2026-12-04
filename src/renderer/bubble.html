@@ -7,9 +7,23 @@
   <link rel="stylesheet" href="bubble.css" />
 </head>
 <body data-mood="normal">
-  <div class="bubble" id="bubble">
-    <div class="bubble-lines" id="bubbleLines"></div>
-    <div class="bubble-expiring" id="bubbleExpiring"></div>
+  <div class="bubble-stage" id="bubbleStage">
+    <div class="bubble" id="bubble">
+      <div class="bubble-account" id="bubbleAccount"></div>
+      <div class="bubble-head" id="bubbleHead">
+        <div class="head-title" id="headTitle"></div>
+        <div class="head-value-row"><span class="head-value" id="headValue"></span><span class="head-unit" id="headUnit"></span></div>
+        <div class="head-sub" id="headSub"></div>
+        <div class="head-badge" id="headBadge" data-tone="normal">
+          <span class="badge-chip" id="badgeChip"></span>
+          <span class="badge-timer" id="badgeTimer"></span>
+          <span class="badge-hint" id="badgeHint"></span>
+        </div>
+      </div>
+      <div class="bubble-lines" id="bubbleLines"></div>
+      <div class="bubble-expiring" id="bubbleExpiring"></div>
+    </div>
+    <div class="bubble-dots" id="bubbleDots"><i></i><i></i><i></i></div>
   </div>
   <script src="bubble.js"></script>
 </body>

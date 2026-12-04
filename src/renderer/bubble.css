@@ -13,64 +13,210 @@ html, body {
   pointer-events: none;
 }
 
-.bubble {
+/* 有事情要你处理时：气泡既是提示也是按钮，点哪里都行 */
+body.clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 气泡（照 DSH 鲸鱼挂件的大泡泡）：白色大圆角 + 大数字 + 徽标 + 尖尾巴和点点 */
+.bubble-stage {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 2px;
-  padding: 10px 13px 11px;
-  border-radius: 14px;
-  background: #fffdfa;
-  color: #2c2244;
-  font-size: 13px;
-  line-height: 1.6;
-  box-shadow: 0 10px 26px rgba(58, 36, 92, 0.22);
+  left: 6px;
+  right: 6px;
+  top: 1px;
+  padding-bottom: 24px;
+}
+
+.bubble {
+  position: relative;
+  padding: 9px 14px 11px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  color: #233055;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1.5px solid rgba(48, 74, 150, 0.14);
+  box-shadow: 0 16px 34px rgba(32, 49, 112, 0.22), 0 3px 10px rgba(32, 49, 112, 0.10);
   opacity: 0;
-  transform: translateY(6px) scale(0.88);
-  transform-origin: 24% 100%;
-  transition: opacity .16s ease, transform .26s cubic-bezier(.2, 1.45, .45, 1);
+  transform: translateY(5px);
+  transition: opacity .12s ease, transform .16s cubic-bezier(.2, .8, .3, 1);
+  will-change: opacity, transform;
+}
+
+/* 下方尖尾巴，指着桌宠：--tail-x 由主进程按脑袋位置算，气泡被屏幕边挤歪也跟着对 */
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tail-x, 50%);
+  bottom: -8px;
+  width: 18px;
+  height: 9px;
+  margin-left: -9px;
+  background: #fbfdff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
 .bubble.visible {
   opacity: 1;
   transform: none;
-  animation: bubbleBreath 5.6s .5s ease-in-out infinite;
 }
 
-@keyframes bubbleBreath {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+/* 收起：轻轻淡出，不缩不弹 */
+.bubble.leaving {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .12s ease, transform .12s ease;
 }
 
-.bubble-line {
+/* 尾巴后面三颗小圆点，慢慢变小，跟鲸鱼挂件的思考泡泡一样 */
+.bubble-dots {
+  position: absolute;
+  left: var(--tail-x, 50%);
+  bottom: 0;
+  width: 28px;
+  height: 24px;
+  margin-left: -14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+
+.bubble.visible ~ .bubble-dots { opacity: 1; }
+.bubble.leaving ~ .bubble-dots { opacity: 0; }
+
+.bubble-dots i {
+  display: block;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid rgba(48, 74, 150, 0.16);
+  box-shadow: 0 2px 6px rgba(32, 49, 112, 0.16);
+}
+
+.bubble-dots i:nth-child(1) { width: 12px; height: 12px; }
+.bubble-dots i:nth-child(2) { width: 8px; height: 8px; }
+.bubble-dots i:nth-child(3) { width: 5px; height: 5px; }
+
+/* 当前账号 */
+.bubble-account {
+  font-size: 10px;
+  line-height: 1.4;
+  color: #7b8cb4;
+  letter-spacing: .3px;
+  margin-bottom: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
-  animation: lineIn .34s ease both;
 }
 
-@keyframes lineIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
+/* ---------- 大泡泡头：标题 + 大数字 + 今日 + 徽标 ---------- */
+
+.head-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5b6f9c;
+  letter-spacing: .6px;
+}
+
+.head-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin-top: 1px;
+}
+
+.head-value {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.16;
+  color: #1f2e5a;
+  letter-spacing: .5px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 rgba(31, 46, 90, 0.06);
+}
+
+.head-unit {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5b6f9c;
+}
+
+.head-sub {
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c6f9a;
+}
+
+.head-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 999px;
+  background: #ecf9f0;
+  color: #1f9d55;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.badge-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #1f9d55;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.badge-timer {
+  font-size: 11px;
+  letter-spacing: .6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-hint {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .82;
+}
+
+.head-badge[data-tone="peak"] { background: #fff2ec; color: #d9622b; }
+.head-badge[data-tone="peak"] .badge-chip { background: #e2703a; }
+.head-badge[data-tone="warn"] { background: #fff1f2; color: #c2415a; }
+.head-badge[data-tone="warn"] .badge-chip { background: #d94f6d; }
+.head-badge[data-tone="normal"] { background: #eef3fb; color: #4f6e9e; }
+.head-badge[data-tone="normal"] .badge-chip { background: #5b7db3; }
+
+/* ---------- 老式的文字行（提醒 / 本轮花费还用这个） ---------- */
+
+.bubble-line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
 .bubble-line:first-child {
-  font-size: 15px;
-  color: #241a3d;
+  font-size: 13px;
+  color: #1f2a4a;
 }
 
 .bubble-line + .bubble-line {
-  color: #4c3d70;
+  color: #43527a;
   font-weight: 500;
 }
 
 /* 快过期清单 */
 .bubble-expiring {
   display: none;
-  margin-top: 6px;
+  margin-top: 8px;
   padding-top: 6px;
-  border-top: 1px dashed rgba(122, 104, 159, 0.25);
+  border-top: 1px dashed rgba(79, 98, 140, 0.22);
 }
 
 .bubble-expiring.has-items {
@@ -79,15 +225,15 @@ html, body {
 
 .bubble-subtitle {
   font-size: 11px;
-  color: #8572ab;
+  color: #7b8cb4;
   letter-spacing: .5px;
   margin-bottom: 3px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .bubble-expiring-row {
   font-size: 11px;
-  color: #3f325e;
+  color: #3a4a70;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -100,9 +246,91 @@ html, body {
 }
 
 body[data-mood="worried"] .bubble {
-  background: #fff6f2;
+  background: linear-gradient(180deg, #fff8f5 0%, #fff5f1 100%);
+}
+
+body[data-mood="worried"] .bubble::after {
+  background: #fff5f1;
+}
+
+body[data-mood="worried"] .bubble-dots i {
+  background: #fff5f1;
 }
 
 body[data-mood="worried"] .bubble-line + .bubble-line {
   color: #c2596f;
 }
+
+/* 提醒（等授权 / 等选择）：暖红一点，一眼看出是"要你办事" */
+body[data-mood="alert"] .bubble {
+  background: linear-gradient(180deg, #fff8f6 0%, #fff2ee 100%);
+  border-color: rgba(217, 79, 109, 0.34);
+  box-shadow: 0 16px 34px rgba(140, 40, 60, 0.24), 0 3px 10px rgba(140, 40, 60, 0.12);
+}
+
+body[data-mood="alert"] .bubble::after {
+  background: #fff2ee;
+}
+
+body[data-mood="alert"] .bubble-dots i {
+  background: #fff2ee;
+}
+
+body[data-mood="alert"] .bubble-line:first-child {
+  color: #b8365a;
+}
+
+body[data-mood="alert"] .bubble-line + .bubble-line {
+  color: #a2495e;
+}
+
+/* DSH 形态：稍微偏蓝一点，一眼能看出换人了 */
+body[data-mode="dsh"] .bubble {
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbff 100%);
+  border-color: rgba(79, 127, 168, 0.18);
+}
+
+body[data-mode="dsh"] .bubble::after {
+  background: #f6fbff;
+}
+
+body[data-mode="dsh"] .bubble-dots i {
+  background: #f6fbff;
+}
+
+body[data-mode="dsh"] .bubble-account {
+  color: #4f7fa8;
+}
+
+body[data-mode="dsh"] .bubble-line:first-child {
+  color: #1b3352;
+}
+
+body[data-mode="dsh"] .bubble-line + .bubble-line {
+  color: #48637f;
+}
+
+/* 气泡被挤到桌宠脚下方：尾巴和点点翻到上面，指着宠物，别像戳着空气 */
+body[data-dock="below"] .bubble-stage {
+  padding-bottom: 0;
+  padding-top: 26px;
+}
+
+body[data-dock="below"] .bubble::after {
+  top: -8px;
+  bottom: auto;
+  clip-path: polygon(0 100%, 100% 100%, 50% 0);
+}
+
+body[data-dock="below"] .bubble-dots {
+  top: 0;
+  bottom: auto;
+  flex-direction: column-reverse;
+}
+
+body[data-dock="below"][data-mode="dsh"] .bubble::after { background: #f6fbff; }
+body[data-dock="below"][data-mode="dsh"] .bubble-dots i { background: #f6fbff; }
+body[data-dock="below"][data-mood="worried"] .bubble::after { background: #fff5f1; }
+body[data-dock="below"][data-mood="worried"] .bubble-dots i { background: #fff5f1; }
+body[data-dock="below"][data-mood="alert"] .bubble::after { background: #fff2ee; }
+body[data-dock="below"][data-mood="alert"] .bubble-dots i { background: #fff2ee; }

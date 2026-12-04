@@ -1,18 +1,17 @@
 'use strict';
 /**
- * 观察 Trae 主窗口是否可见。
- * 首选 Win32（user32.dll）直接查窗口状态，常驻内存几乎为零；
- * 万一这台机器加载不了 koffi，再退回原来的常驻 PowerShell 方案。
+ * 观察 Trae / DSH Desktop：两个窗口是否可见、当前前台窗口属于谁。
+ * 首选 Win32（user32/kernel32）直接查，开销几乎为零；
+ * 万一这台机器加载不了 koffi，再退回常驻 PowerShell。
  */
 const { spawn } = require('child_process');
 
 const POLL_MS = 1200;
-const TARGET_EXE = 'trae cn.exe';
+const TRAE_EXE = 'trae cn.exe';
+const DSH_EXE = 'dsh desktop beta.exe';
 const GWL_EXSTYLE = -20;
 const EX_TOOLWINDOW = 0x00000080;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
-
-/* ---------- Win32 探针 ---------- */
 
 function createWin32Probe() {
   let koffi;
@@ -28,6 +27,7 @@ function createWin32Probe() {
     const kernel32 = koffi.load('kernel32.dll');
     api = {
       EnumWindows: user32.func('bool EnumWindows(void* cb, intptr_t lParam)'),
+      GetForegroundWindow: user32.func('void* GetForegroundWindow()'),
       GetWindowThreadProcessId: user32.func('uint32 GetWindowThreadProcessId(void* hwnd, _Out_ uint32* pid)'),
       IsWindowVisible: user32.func('bool IsWindowVisible(void* hwnd)'),
       IsIconic: user32.func('bool IsIconic(void* hwnd)'),
@@ -36,7 +36,7 @@ function createWin32Probe() {
       OpenProcess: kernel32.func('void* OpenProcess(uint32 access, bool inherit, uint32 pid)'),
       QueryFullProcessImageNameW: kernel32.func('bool QueryFullProcessImageNameW(void* process, uint32 flags, _Out_ uint16* buf, _Inout_ uint32* size)'),
       CloseHandle: kernel32.func('bool CloseHandle(void* handle)'),
-      proto: koffi.proto('bool EnumWindowsProc(void* hwnd, intptr_t lParam)'),
+      proto: koffi.proto('bool WatchEnumWindowsProc(void* hwnd, intptr_t lParam)'),
     };
   } catch (e) {
     console.error('[watch] Win32 接口加载失败', e && e.message);
@@ -45,8 +45,8 @@ function createWin32Probe() {
 
   const pidNames = new Map();
   let callback = null;
-  let sawWindow = false;
-  let sawVisible = false;
+  const found = { [TRAE_EXE]: false, [DSH_EXE]: false };
+  const visible = { [TRAE_EXE]: false, [DSH_EXE]: false };
 
   function exeNameOf(pid) {
     if (pidNames.has(pid)) return pidNames.get(pid);
@@ -76,21 +76,39 @@ function createWin32Probe() {
       if (api.GetWindowLongW(hwnd, GWL_EXSTYLE) & EX_TOOLWINDOW) return true;
       const pid = [0];
       api.GetWindowThreadProcessId(hwnd, pid);
-      if (exeNameOf(pid[0]) !== TARGET_EXE) return true;
-      sawWindow = true;
-      if (api.IsWindowVisible(hwnd) && !api.IsIconic(hwnd)) sawVisible = true;
+      const name = exeNameOf(pid[0]);
+      if (!Object.prototype.hasOwnProperty.call(found, name)) return true;
+      found[name] = true;
+      if (api.IsWindowVisible(hwnd) && !api.IsIconic(hwnd)) visible[name] = true;
       return true;
     }, koffi.pointer(api.proto));
     return callback;
   }
 
+  function stateOf(exe) {
+    if (!found[exe]) return 'none';
+    return visible[exe] ? 'visible' : 'hidden';
+  }
+
   return {
     probe() {
-      sawWindow = false;
-      sawVisible = false;
+      found[TRAE_EXE] = false;
+      found[DSH_EXE] = false;
+      visible[TRAE_EXE] = false;
+      visible[DSH_EXE] = false;
       api.EnumWindows(ensureCallback(), 0);
-      if (!sawWindow) return 'none';
-      return sawVisible ? 'visible' : 'hidden';
+      let foreground = '';
+      try {
+        const hwnd = api.GetForegroundWindow();
+        if (hwnd) {
+          const pid = [0];
+          api.GetWindowThreadProcessId(hwnd, pid);
+          foreground = exeNameOf(pid[0]);
+        }
+      } catch {
+        // 拿不到前台窗口就留空
+      }
+      return { trae: stateOf(TRAE_EXE), dsh: stateOf(DSH_EXE), foreground };
     },
     dispose() {
       if (!callback) return;
@@ -104,21 +122,35 @@ function createWin32Probe() {
   };
 }
 
-/* ---------- PowerShell 兜底（老方案，探针不可用时才用） ---------- */
+/* ---------- PowerShell 兜底（探针不可用时才用） ---------- */
 
 const SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
-$sig = '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);'
+$sig = '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);'
 Add-Type -MemberDefinition $sig -Name W -Namespace P | Out-Null
 while ($true) {
-  $p = Get-Process -Name 'Trae CN' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-  if (-not $p) {
-    Write-Output 'none'
-  } elseif ([P.W]::IsWindowVisible($p.MainWindowHandle) -and -not [P.W]::IsIconic($p.MainWindowHandle)) {
-    Write-Output 'visible'
-  } else {
-    Write-Output 'hidden'
+  $fg = ''
+  try {
+    $h = [P.W]::GetForegroundWindow()
+    if ($h -ne [IntPtr]::Zero) {
+      $procId = 0
+      [void][P.W]::GetWindowThreadProcessId($h, [ref]$procId)
+      $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+      if ($p) { $fg = $p.ProcessName + '.exe' }
+    }
+  } catch {}
+  $trae = 'none'; $dsh = 'none'
+  foreach ($p in @(Get-Process -Name 'Trae CN' -ErrorAction SilentlyContinue)) {
+    if ($p.MainWindowHandle -ne 0) {
+      if ([P.W]::IsWindowVisible($p.MainWindowHandle) -and -not [P.W]::IsIconic($p.MainWindowHandle)) { $trae = 'visible' } elseif ($trae -eq 'none') { $trae = 'hidden' }
+    }
   }
+  foreach ($p in @(Get-Process -Name 'DSH Desktop Beta' -ErrorAction SilentlyContinue)) {
+    if ($p.MainWindowHandle -ne 0) {
+      if ([P.W]::IsWindowVisible($p.MainWindowHandle) -and -not [P.W]::IsIconic($p.MainWindowHandle)) { $dsh = 'visible' } elseif ($dsh -eq 'none') { $dsh = 'hidden' }
+    }
+  }
+  (@{ trae = $trae; dsh = $dsh; foreground = $fg } | ConvertTo-Json -Compress)
   Start-Sleep -Milliseconds 1200
 }
 `;
@@ -131,9 +163,7 @@ let onStateRef = null;
 
 function launchPowerShell() {
   if (stopped) return;
-  child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], {
-    windowsHide: true,
-  });
+  child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], { windowsHide: true });
 
   let buffer = '';
   if (child.stdout) {
@@ -143,7 +173,13 @@ function launchPowerShell() {
       buffer = lines.pop() || '';
       for (const line of lines) {
         const value = line.trim();
-        if (value === 'visible' || value === 'hidden' || value === 'none') onStateRef(value);
+        if (!value.startsWith('{')) continue;
+        try {
+          const parsed = JSON.parse(value);
+          if (parsed && parsed.trae !== undefined) onStateRef(parsed);
+        } catch {
+          // 半截 JSON 就丢掉
+        }
       }
     });
   }
@@ -173,9 +209,9 @@ function win32Tick() {
 }
 
 /**
- * @param {(state:'visible'|'hidden'|'none') => void} onState
+ * @param {(info:{trae:'visible'|'hidden'|'none', dsh:'visible'|'hidden'|'none', foreground:string}) => void} onState
  */
-function startTraeWatcher(onState) {
+function startAppWatcher(onState) {
   stopped = false;
   onStateRef = onState;
   probe = createWin32Probe();
@@ -188,7 +224,7 @@ function startTraeWatcher(onState) {
   }
 }
 
-function stopTraeWatcher() {
+function stopAppWatcher() {
   stopped = true;
   if (timer) {
     clearTimeout(timer);
@@ -208,4 +244,4 @@ function stopTraeWatcher() {
   }
 }
 
-module.exports = { startTraeWatcher, stopTraeWatcher };
+module.exports = { startAppWatcher, stopAppWatcher };

@@ -86,3 +86,49 @@ test('换了项目之后，新消耗记到新项目名下', () => {
   assert.strictEqual(usage.getUsed(PROJECT.path), 50);
   assert.strictEqual(usage.getUsed(other.path), 20);
 });
+
+test('两个账号的用量分开记账', () => {
+  const file = tempUsageFile();
+  const usage = createProjectUsage(file);
+  usage.observe(100, PROJECT, [{ id: 'a', used: 0 }], AT, 'u1');
+  usage.observe(150, PROJECT, [{ id: 'a', used: 50 }], AT + 60000, 'u1');
+  usage.observe(900, PROJECT, [{ id: 'b', used: 10 }], AT + 120000, 'u2');
+  usage.observe(940, PROJECT, [{ id: 'b', used: 50 }], AT + 180000, 'u2');
+  assert.strictEqual(usage.getToday(AT + 60000, 'u1'), 50);
+  assert.strictEqual(usage.getUsed(PROJECT.path, 'u1'), 50);
+  assert.strictEqual(usage.getToday(AT + 180000, 'u2'), 40);
+  assert.strictEqual(usage.getUsed(PROJECT.path, 'u2'), 40);
+});
+
+test('切到另一个号再切回来，不会把旧消耗重复记一遍', () => {
+  const file = tempUsageFile();
+  const usage = createProjectUsage(file);
+  usage.observe(100, PROJECT, [{ id: 'a', used: 0 }], AT, 'u1');
+  usage.observe(150, PROJECT, [{ id: 'a', used: 50 }], AT + 60000, 'u1');
+  // 切到 u2 用了一阵
+  usage.observe(900, PROJECT, [{ id: 'b', used: 10 }], AT + 120000, 'u2');
+  usage.observe(940, PROJECT, [{ id: 'b', used: 50 }], AT + 180000, 'u2');
+  // 切回 u1，包和用量都没变；再多用 5 分
+  usage.observe(150, PROJECT, [{ id: 'a', used: 50 }], AT + 240000, 'u1');
+  usage.observe(155, PROJECT, [{ id: 'a', used: 55 }], AT + 300000, 'u1');
+  assert.strictEqual(usage.getToday(AT + 300000, 'u1'), 55);
+  assert.strictEqual(usage.getUsed(PROJECT.path, 'u1'), 55);
+  assert.strictEqual(usage.getToday(AT + 300000, 'u2'), 40);
+});
+
+test('旧版账本第一次刷新时归到当前账号', () => {
+  const file = tempUsageFile();
+  fs.writeFileSync(file, JSON.stringify({
+    lastConsumed: 100,
+    lastProject: PROJECT.path,
+    packUsed: { a: 10 },
+    projects: { [PROJECT.path]: { name: 'demo', used: 30, since: AT } },
+    daily: { '2026-11-30': 30 },
+  }), 'utf8');
+  const usage = createProjectUsage(file);
+  // 第一次刷新（observe）时才把旧账归到当前账号
+  usage.observe(100, PROJECT, [{ id: 'a', used: 10 }], AT, 'u1');
+  assert.strictEqual(usage.getToday(AT, 'u1'), 30);
+  assert.strictEqual(usage.getUsed(PROJECT.path, 'u1'), 30);
+  assert.strictEqual(usage.getToday(AT, 'u2'), 0);
+});

@@ -20,6 +20,16 @@ const el = {
   btnRefresh: document.getElementById('btnRefresh'),
   skinPicker: document.getElementById('skinPicker'),
   sizePicker: document.getElementById('sizePicker'),
+  modePicker: document.getElementById('modePicker'),
+  dshBalance: document.getElementById('dshBalance'),
+  dshToday: document.getElementById('dshToday'),
+  dshWeek: document.getElementById('dshWeek'),
+  dshLast: document.getElementById('dshLast'),
+  dshLastCost: document.getElementById('dshLastCost'),
+  dshLastHint: document.getElementById('dshLastHint'),
+  dshPeak: document.getElementById('dshPeak'),
+  dshPeakHint: document.getElementById('dshPeakHint'),
+  dshTrendBars: document.getElementById('dshTrendBars'),
 };
 
 const DAY = 86400000;
@@ -28,6 +38,17 @@ function fmtNumber(value) {
   if (value === null || value === undefined) return '不限';
   const n = Math.round((Number(value) || 0) * 100) / 100;
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function fmtMoney(value) {
+  return `¥${(Math.round((Number(value) || 0) * 100) / 100).toFixed(2)}`;
+}
+
+function fmtTokens(value) {
+  const n = Number(value) || 0;
+  if (n >= 100000000) return `${(n / 100000000).toFixed(2)} 亿`;
+  if (n >= 10000) return `${Math.round(n / 10000)} 万`;
+  return String(n);
 }
 
 function fmtDate(ms) {
@@ -47,6 +68,12 @@ function fmtTime(ms) {
   const d = new Date(ms);
   const pad = (v) => String(v).padStart(2, '0');
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fmtClock(ms) {
+  const d = new Date(ms);
+  const pad = (v) => String(v).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function renderPack(pack) {
@@ -90,22 +117,27 @@ function renderPack(pack) {
   return row;
 }
 
-function renderTrend(series) {
-  el.trendBars.replaceChildren();
+/** 往柱状图里画 7 天：Trae 的单位是「分」，DSH 是「元」 */
+function renderTrendInto(node, series, options) {
+  const opts = options || {};
+  const valueKey = opts.valueKey || 'used';
+  const format = opts.format || fmtNumber;
+  const unit = opts.unit || '分';
+  node.replaceChildren();
   const list = Array.isArray(series) && series.length ? series : [];
   if (!list.length) return;
-  const max = Math.max(1, ...list.map((item) => Number(item.used) || 0));
+  const max = Math.max(1, ...list.map((item) => Number(item[valueKey]) || 0));
   const todayKey = list[list.length - 1].date;
   for (const item of list) {
     const col = document.createElement('div');
     col.className = 'trend-col' + (item.date === todayKey ? ' today' : '');
-    col.title = `${item.date} 用了 ${fmtNumber(item.used)} 分`;
+    col.title = `${item.date} 用了 ${format(item[valueKey])} ${unit}`;
     const bar = document.createElement('i');
-    bar.style.height = `${Math.max(2, Math.round((Number(item.used) || 0) / max * 44))}px`;
+    bar.style.height = `${Math.max(2, Math.round((Number(item[valueKey]) || 0) / max * 44))}px`;
     const label = document.createElement('span');
     label.textContent = item.date.slice(5);
     col.append(bar, label);
-    el.trendBars.appendChild(col);
+    node.appendChild(col);
   }
 }
 
@@ -139,17 +171,28 @@ function renderSizePicker(size) {
   }
 }
 
-function render(payload) {
-  const state = (payload && payload.state) || {};
-  const settings = (payload && payload.settings) || {};
-  renderSkinPicker(settings.skin || 'whale');
-  renderSizePicker(settings.size || 'medium');
-  const noticeParts = [];
+function renderModePicker(form) {
+  const manual = (form && form.manual) || 'auto';
+  for (const chip of el.modePicker.querySelectorAll('[data-mode]')) {
+    chip.classList.toggle('active', chip.dataset.mode === manual);
+  }
+}
 
+function showModeBlocks(mode) {
+  document.body.dataset.mode = mode;
+  for (const node of document.querySelectorAll('.trae-only')) {
+    node.hidden = mode !== 'trae';
+  }
+  for (const node of document.querySelectorAll('.dsh-only')) {
+    node.hidden = mode !== 'dsh';
+  }
+}
+
+function renderTrae(state, settings) {
+  const noticeParts = [];
   if (state.stale) noticeParts.push('显示的是上一次的数据，刷新失败');
   if (!state.ok && state.message && !state.stale) noticeParts.push(state.message);
   if (state.ok && !state.isCreditsBilling) noticeParts.push('当前账号不是按积分计费');
-
   el.notice.textContent = noticeParts.join('；');
   el.notice.classList.toggle('visible', noticeParts.length > 0);
 
@@ -159,7 +202,7 @@ function render(payload) {
 
   const daily = state.daily || {};
   el.todayUsed.textContent = fmtNumber(daily.today || 0);
-  renderTrend(daily.series);
+  renderTrendInto(el.trendBars, daily.series, { valueKey: 'used', unit: '分' });
 
   const session = state.session;
   if (session && session.id) {
@@ -203,6 +246,61 @@ function render(payload) {
   }
 }
 
+function renderDsh(state) {
+  const dsh = state && state.ok ? state : null;
+  const noticeParts = [];
+  if (dsh && dsh.stale) noticeParts.push('显示的是上一次的数据，刷新失败');
+  if (!dsh && state && state.message) noticeParts.push(state.message);
+  if (!dsh && !noticeParts.length) noticeParts.push('还没读到 DSH 的 DeepSeek 用量记录');
+  el.notice.textContent = noticeParts.join('；');
+  el.notice.classList.toggle('visible', noticeParts.length > 0);
+
+  el.dshBalance.textContent = dsh ? fmtMoney(dsh.balance) : '--';
+  el.dshToday.textContent = dsh ? fmtMoney(dsh.today) : '--';
+  el.dshWeek.textContent = dsh ? fmtMoney(dsh.week) : '--';
+
+  const last = dsh && dsh.lastEvent ? dsh.lastEvent : null;
+  el.dshLast.textContent = last ? fmtMoney(last.cost) : '--';
+  if (last) {
+    el.dshLastCost.textContent = fmtMoney(last.cost);
+    const parts = [];
+    if (last.model) parts.push(last.model);
+    parts.push(`${fmtTokens(last.tokens)} token`);
+    parts.push(fmtTime(last.ts));
+    el.dshLastHint.textContent = parts.join(' · ');
+  } else {
+    el.dshLastCost.textContent = '--';
+    el.dshLastHint.textContent = '还没有读到逐轮记录';
+  }
+
+  const peak = dsh && dsh.peak ? dsh.peak : null;
+  if (peak) {
+    el.dshPeak.textContent = peak.peak ? '高峰时段' : '谷价时段';
+    el.dshPeakHint.textContent = peak.hint || '工作日 9-12、14-18 点高峰，其余谷价';
+  } else {
+    el.dshPeak.textContent = '--';
+    el.dshPeakHint.textContent = 'DeepSeek 工作日 9-12、14-18 点高峰，其余谷价';
+  }
+
+  renderTrendInto(el.dshTrendBars, dsh && dsh.series, { valueKey: 'cost', unit: '元', format: (v) => `¥${fmtNumber(v)}` });
+
+  el.updatedAt.textContent = dsh ? `更新于 ${fmtTime(dsh.updatedAt)}` : '--';
+  el.checkin.classList.remove('visible');
+}
+
+function render(payload) {
+  const state = (payload && payload.state) || {};
+  const settings = (payload && payload.settings) || {};
+  const form = (payload && payload.form) || {};
+  const mode = form.mode || 'trae';
+  showModeBlocks(mode);
+  renderModePicker(form);
+  renderSkinPicker(settings.skin || 'whale');
+  renderSizePicker(settings.size || 'medium');
+  if (mode === 'dsh') renderDsh(state.dsh);
+  else renderTrae(state, settings);
+}
+
 el.btnClose.addEventListener('click', () => window.petAPI.closePanel());
 el.btnRefresh.addEventListener('click', () => window.petAPI.refresh());
 el.skinPicker.addEventListener('click', (event) => {
@@ -214,6 +312,11 @@ el.sizePicker.addEventListener('click', (event) => {
   const chip = event.target.closest('[data-size]');
   if (!chip) return;
   window.petAPI.setSettings({ size: chip.dataset.size });
+});
+el.modePicker.addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-mode]');
+  if (!chip) return;
+  window.petAPI.setSettings({ mode: chip.dataset.mode });
 });
 
 window.petAPI.onState(render);
